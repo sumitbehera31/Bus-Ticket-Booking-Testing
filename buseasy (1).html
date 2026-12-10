@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BusEasy - Bhubaneswar Bus Tickets</title>
+<style>
+body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f4f6fa;color:#1c2330}
+header{background:#c8102e;color:#fff;padding:12px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header h1{font-size:20px;margin:0;flex:1}header span,header button{font-size:14px}
+main{max-width:860px;margin:18px auto;padding:0 14px}
+.v{display:none;background:#fff;border-radius:8px;padding:18px;box-shadow:0 1px 4px #0002}.v.on{display:block}
+label{display:block;margin:8px 0 3px;font-size:13px}input,select{padding:7px;width:100%;box-sizing:border-box;border:1px solid #aab;border-radius:4px}
+button{background:#c8102e;color:#fff;border:0;padding:8px 14px;border-radius:4px;cursor:pointer;margin-top:10px}
+button:disabled{background:#999;cursor:not-allowed}.link{background:none;color:#fff;text-decoration:underline;margin:0}
+.err{color:#b00020;font-size:13px;margin-top:8px}.ok{color:#0a7a2f;font-size:13px;margin-top:8px}
+.card{border:1px solid #ccd;border-radius:6px;padding:10px;margin:10px 0}.row{display:flex;gap:8px}.row>*{flex:1}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{border-bottom:1px solid #dde;padding:6px;text-align:left}
+#seatmap,#sleepermap{display:grid;gap:6px;margin:10px 0;justify-content:start}#seatmap.st{grid-template-columns:repeat(4,46px)}#sleepermap.sl{grid-template-columns:repeat(3,74px)}
+.seat{background:#fff;color:#1c2330;border:1px solid #0a7a2f;margin:0;padding:8px 0}#seatmap.st .seat:nth-child(4n+2){margin-right:18px}
+.back{background:#667}.seat.sel{background:#0a7a2f;color:#fff}.seat.booked{background:#bbb;border-color:#999;color:#666}
+</style></head><body>
+<header><h1>BusEasy</h1><span id="nav-welcome"></span><span id="nav-coupon"></span>
+<button class="link" id="nav-search" onclick="go('search')">Search</button>
+<button class="link" id="nav-bookings" onclick="showBookings()">My Bookings</button>
+<button class="link" id="logout-btn" onclick="logout()">Logout</button></header>
+<main>
+<section class="v" id="register"><h2>New User Registration</h2>
+<label>First Name</label><input id="reg-first"><label>Last Name</label><input id="reg-last">
+<label>Mobile Number</label><input id="reg-mobile" maxlength="12"><label>Email Id</label><input id="reg-email">
+<label>Gender</label><select id="reg-gender"><option value="">Select gender</option><option>Male</option><option>Female</option><option>Other</option></select>
+<label>Password</label><input id="reg-password" type="password">
+<button id="reg-submit" onclick="reg()">Register</button><div id="reg-msg" class="err"></div>
+<p>Already registered? <a href="#" id="to-login" onclick="go('login');return false">Login</a></p></section>
+
+<section class="v" id="login"><h2>Login</h2>
+<label>Email or Mobile</label><input id="login-id"><label>Password</label><input id="login-password" type="password">
+<button id="login-submit" onclick="login()">Login</button><div id="login-msg" class="err"></div>
+<p>New user? <a href="#" id="to-register" onclick="go('register');return false">Register</a></p></section>
+
+<section class="v" id="search"><h2>Search Buses</h2>
+<div class="row"><div><label>From</label><input id="from" value="Bhubaneswar" readonly></div>
+<div><label>To</label><select id="to"></select></div></div>
+<div class="row"><div><label>Travel Date</label><input id="date" type="date"></div>
+<div><label>Bus Type</label><select id="bustype"><option>Non-AC</option><option>AC</option></select></div></div>
+<button id="search-btn" onclick="doSearch()">Search</button><div id="search-msg" class="err"></div><div id="results"></div></section>
+
+<section class="v" id="booking"><button id="back-to-buses" class="back" onclick="go('search')">&larr; Back to buses</button><h2>Passenger Details</h2><div id="trip" class="card"></div><h3>Select Seats and Sleeper Berths</h3><div>White: available | Green: selected | Grey: already booked</div><h4>Seats (40)</h4><div id="seatmap" class="st"></div><h4>Sleeper berths (30)</h4><div id="sleepermap" class="sl"></div><div id="plist"></div>
+<div class="card"><table id="fare">
+<tr><td>Base fare</td><td id="sum-base"></td></tr><tr><td>Female discount (50%)</td><td id="sum-female"></td></tr>
+<tr><td>Welcome coupon</td><td id="sum-coupon"></td></tr><tr><td>Net fare</td><td id="sum-net"></td></tr>
+<tr><td>GST (5%)</td><td id="sum-gst"></td></tr><tr><td>Service tax (2%)</td><td id="sum-st"></td></tr>
+<tr><th>Total</th><th id="sum-total"></th></tr></table></div>
+<label>Payment Method</label><select id="pay-method"><option>UPI</option><option>Credit/Debit Card</option><option>Net Banking</option><option>Declined Test Card</option></select>
+<button id="pay-btn" onclick="pay()">Pay Now</button><div id="book-msg" class="err"></div></section>
+
+<section class="v" id="confirm"><h2>Booking Confirmed</h2><p id="confirm-msg" class="ok"></p><p>PNR: <b id="confirm-pnr"></b></p>
+<p>Total paid: <b id="confirm-total"></b></p><button id="back-to-search" onclick="go('search')">Book another ticket</button></section>
+
+<section class="v" id="bookings"><h2>My Bookings</h2>
+<label>Test helper: hours before departure</label>
+<select id="hours-before" onchange="showBookings()"><option value="30">30 hours</option><option value="15">15 hours</option><option value="6">6 hours</option><option value="2">2 hours</option></select>
+<div id="blist"></div><div id="cancel-msg" class="ok"></div><button id="bookings-back" class="back" onclick="go('search')">&larr; Back to search</button></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),r2=x=>Math.round(x*100)/100,m=x=>'Rs. '+r2(x).toFixed(2);
+const F={Hyderabad:[1100,1400,1600],Bangalore:[1500,1900,2200],Kolkata:[900,1200,1400],Mumbai:[2200,2800,3200],Surat:[2000,2600,3000],Rourkela:[450,650,800],Berhampur:[300,450,550]};
+const TY=['Non-AC','AC','Sleeper'],LONG=['Hyderabad','Bangalore','Kolkata','Mumbai','Surat'];
+const A=['Shyamoli','Greenline','Shyamoli Volvo 9600S','Dream Cruiser','Kalosona DreamLine','Konark Cruiser'],AT=['1:20 PM','1:40 PM','2:00 PM','2:20 PM','2:30 PM','1:20 PM'],AA=['9:00 AM','9:15 AM','9:30 AM','9:45 AM','10:00 AM','9:00 AM'];
+const R=['Sampark','Galaxy','Gulty','Challenger','Crown','Winner'],RT=['8:30 PM','8:45 PM','9:00 PM','9:10 PM','9:20 PM','9:30 PM'];
+let S={users:[],bookings:[],cur:null,seats:{}},trip=null,ps=[],key='';
+try{S=JSON.parse(localStorage.getItem('buseasy'))||S}catch(e){}
+S.seats=S.seats||{};
+const save=()=>{try{localStorage.setItem('buseasy',JSON.stringify(S))}catch(e){}};
+const me=()=>S.users.find(u=>u.email===S.cur);
+function go(v){document.querySelectorAll('.v').forEach(x=>x.classList.remove('on'));$(v).classList.add('on');head()}
+function head(){const u=me();$('nav-welcome').textContent=u?'Hi, '+u.first+' '+u.last:'';
+$('nav-coupon').textContent=u?(u.coupon&&!u.used?'Coupon: Rs. 300 Active':'Coupon: Used / None'):'';
+['nav-search','nav-bookings','logout-btn'].forEach(i=>$(i).style.display=u?'':'none')}
+$('to').innerHTML='<option value="">Select destination</option>'+Object.keys(F).map(d=>`<option>${d}</option>`).join('');
+const d0=new Date(),d1=new Date(Date.now()+90*864e5),iso=d=>d.toISOString().slice(0,10);
+$('date').min=iso(d0);$('date').max=iso(d1);$('date').value=iso(d0);
+function reg(){const f=$('reg-first').value.trim(),l=$('reg-last').value.trim(),mo=$('reg-mobile').value.trim(),e=$('reg-email').value.trim().toLowerCase(),g=$('reg-gender').value,p=$('reg-password').value;
+const er=[];if(!f||!l||!mo||!e||!g||!p)er.push('All fields are mandatory');
+else{if(!/^[A-Za-z]+$/.test(f)||!/^[A-Za-z]+$/.test(l))er.push('Name must contain only alphabets');
+if(!/^[6-9]\d{9}$/.test(mo))er.push('Enter a valid 10-digit mobile number');
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))er.push('Enter a valid email id');
+if(!/^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,16}$/.test(p))er.push('Password must be 8-16 chars with uppercase, digit and special character');
+if(S.users.some(u=>u.email===e))er.push('Email already registered');
+if(S.users.some(u=>u.mobile===mo))er.push('Mobile already registered')}
+if(er.length){$('reg-msg').className='err';$('reg-msg').textContent=er.join('. ');return}
+S.users.push({first:f,last:l,mobile:mo,email:e,gender:g,password:p,coupon:300,used:false});save();
+$('reg-msg').className='ok';$('reg-msg').textContent='Registration successful. Rs. 300 welcome coupon added. Please login.'}
+function login(){const id=$('login-id').value.trim().toLowerCase(),p=$('login-password').value;
+const u=S.users.find(x=>x.email===id||x.mobile===id);
+if(!u){$('login-msg').textContent='User not found';return}
+if(u.password!==p){$('login-msg').textContent='Invalid email/mobile or password';return}
+S.cur=u.email;save();$('login-msg').textContent='';go('search')}
+function logout(){S.cur=null;save();go('login')}
+function doSearch(){const d=$('to').value,t=$('bustype').value,dt=$('date').value;$('results').innerHTML='';
+if(!d){$('search-msg').textContent='Please select destination';return}
+if(!dt||dt<iso(d0)){$('search-msg').textContent='Please select a valid travel date';return}
+$('search-msg').textContent='';let b=[];
+if(LONG.includes(d))b=A.map((n,i)=>({n,dep:AT[i],arr:AA[i],f:'WiFi, Water bottle, Free reading light, Snacks'}));
+else if(d==='Rourkela')b=R.map((n,i)=>({n,dep:RT[i],arr:'5:30 AM',f:'Water bottle, Reading light'}));
+if(!b.length){$('search-msg').textContent='No buses available for '+d;return}
+const fare=F[d][TY.indexOf(t)],sfare=F[d][2];
+$('results').innerHTML=b.map((x,i)=>`<div class="card bus-card"><b class="bus-name">${x.n}</b> <span class="bus-type">(${t})</span>
+<div>Departure: <span class="bus-dep">${x.dep}</span> | Arrival (next day): <span class="bus-arr">${x.arr}</span></div>
+<div>Features: <span class="bus-features">${x.f}</span></div><div>Seat fare: <b class="bus-fare">${m(fare)}</b> | Sleeper fare: <b class="bus-sleeper-fare">${m(sfare)}</b> (40 seats + 30 sleeper berths)</div>
+<button class="book-btn" onclick='pick(${JSON.stringify({...x,d,t,dt,fare,sfare})})'>Book</button></div>`).join('')}
+function pick(x){trip=x;key=[x.n,x.d,x.dt,x.t,x.dep].join('|');ps=[];$('trip').innerHTML=`<b>${x.n}</b> | Bhubaneswar to ${x.d} | ${x.t} | ${x.dt} | Dep ${x.dep} | 40 seats + 30 sleeper berths`;$('book-msg').textContent='';seatMap();rp();go('booking')}
+function seatMap(){const bk=S.seats[key]||[];
+const mk=(c,n)=>Array.from({length:n},(_,i)=>c+(i+1)).map(l=>`<button class="seat${bk.includes(l)?' booked':''}${ps.some(q=>q.s===l)?' sel':''}" id="${c==='S'?'seat-':'sleeper-'}${l.slice(1)}" ${bk.includes(l)?'disabled title="Already booked"':''} onclick="tgl('${l}')">${l.slice(1)}</button>`).join('');
+$('seatmap').innerHTML=mk('S',40);$('sleepermap').innerHTML=mk('B',30)}
+function tgl(k){const i=ps.findIndex(p=>p.s===k);$('book-msg').textContent='';
+if(i>=0)ps.splice(i,1);else{if(ps.length>=6){$('book-msg').textContent='Maximum 6 passengers allowed';return}ps.push({s:k,n:'',a:'',g:''})}seatMap();rp()}
+function rp(){$('plist').innerHTML=ps.map((p,i)=>`<div class="row card"><b>${p.s[0]==='B'?'Sleeper berth ':'Seat '}${p.s.slice(1)}</b><input id="p-name-${i}" placeholder="Passenger name" value="${p.n}" oninput="ps[${i}].n=this.value">
+<input id="p-age-${i}" type="number" placeholder="Age" value="${p.a}" oninput="ps[${i}].a=this.value">
+<select id="p-gender-${i}" onchange="ps[${i}].g=this.value;calc()"><option value="">Gender</option>${['Male','Female','Other'].map(g=>`<option ${p.g===g?'selected':''}>${g}</option>`).join('')}</select></div>`).join('');calc()}
+function calc(){const u=me(),fr=p=>p.s[0]==='B'?trip.sfare:trip.fare,gross=ps.reduce((a,p)=>a+fr(p),0),fem=ps.filter(p=>p.g==='Female').reduce((a,p)=>a+fr(p)*.5,0),after=gross-fem;
+const cp=(u.coupon&&!u.used)?Math.min(u.coupon,after):0,net=after-cp,gst=net*.05,st=net*.02;
+$('sum-base').textContent=m(gross);$('sum-female').textContent='- '+m(fem);$('sum-coupon').textContent='- '+m(cp);
+$('sum-net').textContent=m(net);$('sum-gst').textContent=m(gst);$('sum-st').textContent=m(st);$('sum-total').textContent=m(net+gst+st);
+return r2(net+gst+st)}
+function pay(){if(!ps.length){$('book-msg').textContent='Select at least one seat';return}if(ps.some(p=>!p.n.trim()||!p.a||p.a<1||p.a>120||!p.g)){$('book-msg').textContent='Enter name, valid age and gender for every passenger';return}
+if($('pay-method').value==='Declined Test Card'){$('book-msg').textContent='Payment failed. No ticket booked.';return}
+const taken=S.seats[key]||[],seats=ps.map(p=>p.s);if(seats.some(k=>taken.includes(k))){$('book-msg').textContent='Selected seat is already booked';seatMap();return}
+const total=calc(),u=me(),pnr='BE'+Math.floor(1e7+Math.random()*9e7);
+S.seats[key]=taken.concat(seats);S.bookings.push({seats,key,pnr,user:u.email,bus:trip.n,d:trip.d,t:trip.t,dt:trip.dt,total,n:ps.length,status:'Confirmed'});u.used=true;save();
+$('confirm-pnr').textContent=pnr;$('confirm-total').textContent=m(total);$('confirm-msg').textContent='Ticket confirmed. Email and SMS sent.';go('confirm');head()}
+function showBookings(){const h=+$('hours-before').value,mine=S.bookings.filter(b=>b.user===S.cur);
+$('blist').innerHTML=mine.length?`<table><tr><th>PNR</th><th>Route</th><th>Bus</th><th>Seats</th><th>Date</th><th>Total</th><th>Status</th><th></th></tr>${mine.map(b=>`<tr class="booking-row"><td class="b-pnr">${b.pnr}</td><td>Bhubaneswar - ${b.d} (${b.t})</td><td>${b.bus}</td><td class="b-seats">${(b.seats||[]).join(', ')}</td><td>${b.dt}</td><td class="b-total">${m(b.total)}</td><td class="b-status">${b.status}</td>
+<td>${b.status==='Confirmed'?`<button class="cancel-btn" ${h<4?'disabled title="Cancellation not allowed within 4 hours of departure"':''} onclick="cancel('${b.pnr}')">Cancel</button>`:''}</td></tr>`).join('')}</table>`:'<p id="no-bookings">No bookings yet</p>';go('bookings')}
+function cancel(pnr){const h=+$('hours-before').value,b=S.bookings.find(x=>x.pnr===pnr),pc=h>24?10:h>=12?25:50,ch=r2(b.total*pc/100),rf=r2(b.total-ch);
+if(!confirm('Cancellation charge '+pc+'% = '+m(ch)+'. Refund '+m(rf)+'. Cancel ticket?'))return;
+b.status='Cancelled';S.seats[b.key]=(S.seats[b.key]||[]).filter(k=>!(b.seats||[]).includes(k));save();showBookings();$('cancel-msg').textContent=`Ticket ${pnr} cancelled. Charge ${m(ch)} (${pc}%). Refund ${m(rf)}.`}
+go(me()?'search':'register');
+</script></body></html>
